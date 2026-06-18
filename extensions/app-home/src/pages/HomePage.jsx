@@ -1,6 +1,7 @@
 import {useState, useEffect} from 'preact/hooks';
 import {
-  DEFAULT_DELIVERY_CUSTOMIZATION_CONFIG,
+  DEFAULT_B2B_RULES,
+  DEFAULT_NON_B2B_RULES,
   getDeliveryCustomizationSettings,
   parseShippingLines,
   saveDeliveryCustomizationConfig,
@@ -8,16 +9,86 @@ import {
   shippingLinesToText,
 } from '../../../../shared/models/delivery-customization';
 
+/**
+ * @param {{
+ *   description: string;
+ *   hideFreeShipping: boolean;
+ *   hideNamedShipping: boolean;
+ *   namedShippingText: string;
+ *   isBusy: boolean;
+ *   onHideFreeShippingChange: (checked: boolean) => void;
+ *   onHideNamedShippingChange: (checked: boolean) => void;
+ *   onNamedShippingTextChange: (value: string) => void;
+ * }} props
+ */
+function HideRulesFields({
+  description,
+  hideFreeShipping,
+  hideNamedShipping,
+  namedShippingText,
+  isBusy,
+  onHideFreeShippingChange,
+  onHideNamedShippingChange,
+  onNamedShippingTextChange,
+}) {
+  return (
+    <s-stack gap="base">
+      <s-paragraph>{description}</s-paragraph>
+      <s-switch
+        label="Hide free shipping"
+        checked={hideFreeShipping}
+        disabled={isBusy}
+        onChange={(event) =>
+          onHideFreeShippingChange(
+            /** @type {HTMLInputElement} */ (event.target).checked,
+          )
+        }
+        details="Hide delivery options where the shipping fee is $0."
+      />
+      <s-switch
+        label="Hide following shipping"
+        checked={hideNamedShipping}
+        disabled={isBusy}
+        onChange={(event) =>
+          onHideNamedShippingChange(
+            /** @type {HTMLInputElement} */ (event.target).checked,
+          )
+        }
+        details="Hide delivery options whose titles match the names below."
+      />
+      <s-text-area
+        label="Shipping names"
+        value={namedShippingText}
+        disabled={isBusy || !hideNamedShipping}
+        placeholder={'Free shipping\nEconomy\nLocal pickup'}
+        onInput={(event) =>
+          onNamedShippingTextChange(
+            /** @type {HTMLTextAreaElement} */ (event.target).value,
+          )
+        }
+        details="Enter one shipping name per line. Matching is case-insensitive."
+      />
+    </s-stack>
+  );
+}
+
 export default function HomePage() {
   const [enabled, setEnabled] = useState(false);
   const [customizationId, setCustomizationId] = useState(null);
-  const [hideFreeShipping, setHideFreeShipping] = useState(
-    DEFAULT_DELIVERY_CUSTOMIZATION_CONFIG.hideFreeShipping,
+  const [b2bHideFreeShipping, setB2bHideFreeShipping] = useState(
+    DEFAULT_B2B_RULES.hideFreeShipping,
   );
-  const [hideNamedShipping, setHideNamedShipping] = useState(
-    DEFAULT_DELIVERY_CUSTOMIZATION_CONFIG.hideNamedShipping,
+  const [b2bHideNamedShipping, setB2bHideNamedShipping] = useState(
+    DEFAULT_B2B_RULES.hideNamedShipping,
   );
-  const [namedShippingText, setNamedShippingText] = useState('');
+  const [b2bNamedShippingText, setB2bNamedShippingText] = useState('');
+  const [nonB2bHideFreeShipping, setNonB2bHideFreeShipping] = useState(
+    DEFAULT_NON_B2B_RULES.hideFreeShipping,
+  );
+  const [nonB2bHideNamedShipping, setNonB2bHideNamedShipping] = useState(
+    DEFAULT_NON_B2B_RULES.hideNamedShipping,
+  );
+  const [nonB2bNamedShippingText, setNonB2bNamedShippingText] = useState('');
   const [loading, setLoading] = useState(true);
   const [savingToggle, setSavingToggle] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -25,17 +96,29 @@ export default function HomePage() {
   const [error, setError] = useState('');
 
   const buildConfig = () => ({
-    hideFreeShipping,
-    hideNamedShipping,
-    hiddenDeliveryOptionTitles: parseShippingLines(namedShippingText),
+    b2b: {
+      hideFreeShipping: b2bHideFreeShipping,
+      hideNamedShipping: b2bHideNamedShipping,
+      hiddenDeliveryOptionTitles: parseShippingLines(b2bNamedShippingText),
+    },
+    nonB2b: {
+      hideFreeShipping: nonB2bHideFreeShipping,
+      hideNamedShipping: nonB2bHideNamedShipping,
+      hiddenDeliveryOptionTitles: parseShippingLines(nonB2bNamedShippingText),
+    },
   });
 
   const applySettings = (settings) => {
     setEnabled(settings.enabled);
     setCustomizationId(settings.id);
-    setHideFreeShipping(settings.hideFreeShipping);
-    setHideNamedShipping(settings.hideNamedShipping);
-    setNamedShippingText(shippingLinesToText(settings.hiddenDeliveryOptionTitles));
+    setB2bHideFreeShipping(settings.b2b.hideFreeShipping);
+    setB2bHideNamedShipping(settings.b2b.hideNamedShipping);
+    setB2bNamedShippingText(shippingLinesToText(settings.b2b.hiddenDeliveryOptionTitles));
+    setNonB2bHideFreeShipping(settings.nonB2b.hideFreeShipping);
+    setNonB2bHideNamedShipping(settings.nonB2b.hideNamedShipping);
+    setNonB2bNamedShippingText(
+      shippingLinesToText(settings.nonB2b.hiddenDeliveryOptionTitles),
+    );
   };
 
   useEffect(() => {
@@ -101,25 +184,24 @@ export default function HomePage() {
 
   return (
     <s-page heading="B2B Hide Shipping">
-      <s-section heading="Delivery customization">
+      <s-section heading="Enable / Disable">
         {loading ? (
           <s-paragraph>Loading…</s-paragraph>
         ) : (
           <s-stack gap="base">
             <s-paragraph>
-              When enabled, the hide rules below apply at checkout for B2B
-              company accounts only. Regular customers are not affected.
+              Turn the delivery customization on or off for your store.
             </s-paragraph>
             <s-switch
-              label="Enable B2B shipping rules"
+              label="Enable shipping hide rules"
               name="enabled"
               checked={enabled}
               disabled={isBusy}
               onChange={handleMasterToggle}
               details={
                 enabled
-                  ? 'Active — hide rules run for B2B buyers at checkout.'
-                  : 'Inactive — no shipping options are hidden.'
+                  ? 'Active — hide rules run at checkout based on buyer type.'
+                  : 'Inactive — no delivery options are hidden.'
               }
             />
           </s-stack>
@@ -127,72 +209,75 @@ export default function HomePage() {
       </s-section>
 
       {!loading && (
-        <s-section heading="Hide rules">
-          <s-stack gap="base">
-            <s-switch
-              label="Hide free shipping"
-              name="hideFreeShipping"
-              checked={hideFreeShipping}
-              disabled={isBusy}
-              onChange={(event) => {
-                setHideFreeShipping(
-                  /** @type {HTMLInputElement} */ (event.target).checked,
-                );
+        <>
+          <s-section heading="B2B customers">
+            <HideRulesFields
+              description="Rules for buyers checking out as a B2B company account."
+              hideFreeShipping={b2bHideFreeShipping}
+              hideNamedShipping={b2bHideNamedShipping}
+              namedShippingText={b2bNamedShippingText}
+              isBusy={isBusy}
+              onHideFreeShippingChange={(checked) => {
+                setB2bHideFreeShipping(checked);
                 setSettingsMessage('');
               }}
-              details="Hide delivery options where the shipping fee is $0."
-            />
-
-            <s-switch
-              label="Hide following shipping"
-              name="hideNamedShipping"
-              checked={hideNamedShipping}
-              disabled={isBusy}
-              onChange={(event) => {
-                setHideNamedShipping(
-                  /** @type {HTMLInputElement} */ (event.target).checked,
-                );
+              onHideNamedShippingChange={(checked) => {
+                setB2bHideNamedShipping(checked);
                 setSettingsMessage('');
               }}
-              details="Hide delivery options whose titles match the names below."
-            />
-
-            <s-text-area
-              label="Shipping names"
-              name="namedShippingText"
-              value={namedShippingText}
-              disabled={isBusy || !hideNamedShipping}
-              placeholder={'Free shipping\nEconomy\nLocal pickup'}
-              onInput={(event) => {
-                setNamedShippingText(
-                  /** @type {HTMLTextAreaElement} */ (event.target).value,
-                );
+              onNamedShippingTextChange={(value) => {
+                setB2bNamedShippingText(value);
                 setSettingsMessage('');
               }}
-              details="Enter one shipping name per line. Matching is case-insensitive."
             />
+          </s-section>
 
-            <s-button
-              variant="primary"
-              disabled={isBusy}
-              onClick={handleSaveSettings}
-            >
-              {savingSettings ? 'Saving…' : 'Save rules'}
-            </s-button>
+          <s-section heading="Non-B2B customers">
+            <HideRulesFields
+              description="Rules for regular customers and guests who are not checking out as a B2B company."
+              hideFreeShipping={nonB2bHideFreeShipping}
+              hideNamedShipping={nonB2bHideNamedShipping}
+              namedShippingText={nonB2bNamedShippingText}
+              isBusy={isBusy}
+              onHideFreeShippingChange={(checked) => {
+                setNonB2bHideFreeShipping(checked);
+                setSettingsMessage('');
+              }}
+              onHideNamedShippingChange={(checked) => {
+                setNonB2bHideNamedShipping(checked);
+                setSettingsMessage('');
+              }}
+              onNamedShippingTextChange={(value) => {
+                setNonB2bNamedShippingText(value);
+                setSettingsMessage('');
+              }}
+            />
+          </s-section>
 
-            {!customizationId && (
-              <s-paragraph>
-                Enable the app above to apply these rules at checkout.
-              </s-paragraph>
-            )}
+          <s-section>
+            <s-stack gap="base">
+              <s-button
+                variant="primary"
+                disabled={isBusy}
+                onClick={handleSaveSettings}
+              >
+                {savingSettings ? 'Saving…' : 'Save rules'}
+              </s-button>
 
-            {settingsMessage && (
-              <s-banner tone="success" heading="Rules saved">
-                <s-paragraph>{settingsMessage}</s-paragraph>
-              </s-banner>
-            )}
-          </s-stack>
-        </s-section>
+              {!customizationId && (
+                <s-paragraph>
+                  Enable the app above to apply these rules at checkout.
+                </s-paragraph>
+              )}
+
+              {settingsMessage && (
+                <s-banner tone="success" heading="Rules saved">
+                  <s-paragraph>{settingsMessage}</s-paragraph>
+                </s-banner>
+              )}
+            </s-stack>
+          </s-section>
+        </>
       )}
 
       {error && (

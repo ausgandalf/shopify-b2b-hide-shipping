@@ -27,9 +27,16 @@
   "deliveryCustomization": {
     "metafield": {
       "jsonValue": {
-        "hideFreeShipping": true,
-        "hideNamedShipping": false,
-        "hiddenDeliveryOptionTitles": []
+        "b2b": {
+          "hideFreeShipping": true,
+          "hideNamedShipping": false,
+          "hiddenDeliveryOptionTitles": []
+        },
+        "nonB2b": {
+          "hideFreeShipping": false,
+          "hideNamedShipping": false,
+          "hiddenDeliveryOptionTitles": []
+        }
       }
     }
   }

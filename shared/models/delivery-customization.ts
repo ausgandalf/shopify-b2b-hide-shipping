@@ -1,12 +1,17 @@
 const FUNCTION_HANDLE = "hide-free-shipping";
-const CUSTOMIZATION_TITLE = "Hide free shipping for B2B";
+const CUSTOMIZATION_TITLE = "B2B Hide Shipping";
 export const CONFIG_NAMESPACE = "$app:hide-free-shipping";
 export const CONFIG_KEY = "function-configuration";
 
-export interface DeliveryCustomizationConfig {
+export interface ShippingHideRules {
   hideFreeShipping: boolean;
   hideNamedShipping: boolean;
   hiddenDeliveryOptionTitles: string[];
+}
+
+export interface DeliveryCustomizationConfig {
+  b2b: ShippingHideRules;
+  nonB2b: ShippingHideRules;
 }
 
 export interface DeliveryCustomizationSettings
@@ -15,11 +20,22 @@ export interface DeliveryCustomizationSettings
   enabled: boolean;
 }
 
+export const DEFAULT_B2B_RULES: ShippingHideRules = {
+  hideFreeShipping: true,
+  hideNamedShipping: false,
+  hiddenDeliveryOptionTitles: [],
+};
+
+export const DEFAULT_NON_B2B_RULES: ShippingHideRules = {
+  hideFreeShipping: false,
+  hideNamedShipping: false,
+  hiddenDeliveryOptionTitles: [],
+};
+
 export const DEFAULT_DELIVERY_CUSTOMIZATION_CONFIG: DeliveryCustomizationConfig =
   {
-    hideFreeShipping: true,
-    hideNamedShipping: false,
-    hiddenDeliveryOptionTitles: [],
+    b2b: { ...DEFAULT_B2B_RULES },
+    nonB2b: { ...DEFAULT_NON_B2B_RULES },
   };
 
 interface GraphQLResponse<T> {
@@ -55,32 +71,116 @@ export function shippingLinesToText(titles: string[]): string {
   return titles.join("\n");
 }
 
+function parseRulesSection(
+  value: unknown,
+  defaults: ShippingHideRules,
+): ShippingHideRules {
+  if (!value || typeof value !== "object") {
+    return { ...defaults };
+  }
+
+  const section = value as Record<string, unknown>;
+  const hiddenDeliveryOptionTitles = Array.isArray(
+    section.hiddenDeliveryOptionTitles,
+  )
+    ? section.hiddenDeliveryOptionTitles
+        .filter((title): title is string => typeof title === "string")
+        .map((title) => title.trim())
+        .filter(Boolean)
+    : defaults.hiddenDeliveryOptionTitles;
+
+  return {
+    hideFreeShipping:
+      typeof section.hideFreeShipping === "boolean"
+        ? section.hideFreeShipping
+        : defaults.hideFreeShipping,
+    hideNamedShipping:
+      typeof section.hideNamedShipping === "boolean"
+        ? section.hideNamedShipping
+        : defaults.hideNamedShipping,
+    hiddenDeliveryOptionTitles,
+  };
+}
+
+function isLegacyFlatConfig(value: Record<string, unknown>): boolean {
+  return (
+    "hideFreeShipping" in value ||
+    "hideNamedShipping" in value ||
+    "hiddenDeliveryOptionTitles" in value
+  );
+}
+
 export function parseDeliveryCustomizationConfig(
   jsonValue: unknown,
 ): DeliveryCustomizationConfig {
   if (!jsonValue || typeof jsonValue !== "object") {
-    return { ...DEFAULT_DELIVERY_CUSTOMIZATION_CONFIG };
+    return {
+      b2b: { ...DEFAULT_B2B_RULES },
+      nonB2b: { ...DEFAULT_NON_B2B_RULES },
+    };
   }
 
   const value = jsonValue as Record<string, unknown>;
-  const titles = Array.isArray(value.hiddenDeliveryOptionTitles)
-    ? value.hiddenDeliveryOptionTitles
-        .filter((title): title is string => typeof title === "string")
-        .map((title) => title.trim())
-        .filter(Boolean)
-    : DEFAULT_DELIVERY_CUSTOMIZATION_CONFIG.hiddenDeliveryOptionTitles;
+
+  if (isLegacyFlatConfig(value) && !("b2b" in value)) {
+    return {
+      b2b: parseRulesSection(value, DEFAULT_B2B_RULES),
+      nonB2b: { ...DEFAULT_NON_B2B_RULES },
+    };
+  }
 
   return {
-    hideFreeShipping:
-      typeof value.hideFreeShipping === "boolean"
-        ? value.hideFreeShipping
-        : DEFAULT_DELIVERY_CUSTOMIZATION_CONFIG.hideFreeShipping,
-    hideNamedShipping:
-      typeof value.hideNamedShipping === "boolean"
-        ? value.hideNamedShipping
-        : DEFAULT_DELIVERY_CUSTOMIZATION_CONFIG.hideNamedShipping,
-    hiddenDeliveryOptionTitles: titles,
+    b2b: parseRulesSection(value.b2b, DEFAULT_B2B_RULES),
+    nonB2b: parseRulesSection(value.nonB2b, DEFAULT_NON_B2B_RULES),
   };
+}
+
+function normalizeRules(rules: ShippingHideRules): ShippingHideRules {
+  return {
+    hideFreeShipping: rules.hideFreeShipping,
+    hideNamedShipping: rules.hideNamedShipping,
+    hiddenDeliveryOptionTitles: rules.hiddenDeliveryOptionTitles
+      .map((title) => title.trim())
+      .filter(Boolean),
+  };
+}
+
+function normalizeConfig(
+  config: DeliveryCustomizationConfig,
+): DeliveryCustomizationConfig {
+  return {
+    b2b: normalizeRules(config.b2b),
+    nonB2b: normalizeRules(config.nonB2b),
+  };
+}
+
+function sectionHasActiveRule(rules: ShippingHideRules): boolean {
+  return (
+    rules.hideFreeShipping ||
+    (rules.hideNamedShipping && rules.hiddenDeliveryOptionTitles.length > 0)
+  );
+}
+
+function validateRulesSection(
+  rules: ShippingHideRules,
+  sectionLabel: string,
+): void {
+  if (rules.hideNamedShipping && !rules.hiddenDeliveryOptionTitles.length) {
+    throw new Error(
+      `Add at least one shipping name for ${sectionLabel} when hiding named shipping options.`,
+    );
+  }
+}
+
+function validateConfig(config: DeliveryCustomizationConfig): void {
+  validateRulesSection(config.b2b, "B2B customers");
+  validateRulesSection(config.nonB2b, "non-B2B customers");
+
+  if (!sectionHasActiveRule(config.b2b) && !sectionHasActiveRule(config.nonB2b)) {
+    throw new Error(
+      "Turn on at least one hide rule for B2B or non-B2B customers.",
+    );
+  }
 }
 
 function configMetafield(config: DeliveryCustomizationConfig) {
@@ -173,31 +273,10 @@ export async function getDeliveryCustomizationSettings(): Promise<DeliveryCustom
   return settingsFromCustomization(customization);
 }
 
-function validateConfig(config: DeliveryCustomizationConfig): void {
-  if (config.hideNamedShipping && !config.hiddenDeliveryOptionTitles.length) {
-    throw new Error(
-      "Add at least one shipping name on its own line when hiding named shipping options.",
-    );
-  }
-
-  if (!config.hideFreeShipping && !config.hideNamedShipping) {
-    throw new Error(
-      "Turn on at least one hide rule: free shipping or named shipping.",
-    );
-  }
-}
-
 export async function saveDeliveryCustomizationConfig(
   config: DeliveryCustomizationConfig,
 ): Promise<DeliveryCustomizationSettings> {
-  const normalizedConfig: DeliveryCustomizationConfig = {
-    hideFreeShipping: config.hideFreeShipping,
-    hideNamedShipping: config.hideNamedShipping,
-    hiddenDeliveryOptionTitles: config.hiddenDeliveryOptionTitles
-      .map((title) => title.trim())
-      .filter(Boolean),
-  };
-
+  const normalizedConfig = normalizeConfig(config);
   validateConfig(normalizedConfig);
 
   const current = await getDeliveryCustomizationSettings();
@@ -259,7 +338,9 @@ export async function setDeliveryCustomizationEnabled(
   enabled: boolean,
   config: DeliveryCustomizationConfig = DEFAULT_DELIVERY_CUSTOMIZATION_CONFIG,
 ): Promise<DeliveryCustomizationSettings> {
-  const normalizedConfig = parseDeliveryCustomizationConfig(config);
+  const normalizedConfig = normalizeConfig(
+    parseDeliveryCustomizationConfig(config),
+  );
 
   if (enabled) {
     validateConfig(normalizedConfig);
@@ -356,7 +437,8 @@ export async function setDeliveryCustomizationEnabled(
   return {
     id: current.id,
     enabled,
-    ...current,
+    b2b: current.b2b,
+    nonB2b: current.nonB2b,
   };
 }
 

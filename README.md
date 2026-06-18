@@ -1,33 +1,38 @@
 # B2B Hide Shipping
 
-A lightweight Shopify app that hides selected delivery options at checkout **for B2B company accounts only**. Regular (D2C) customers are unaffected.
+A lightweight Shopify app that hides selected delivery options at checkout based on buyer type. Configure separate hide rules for **B2B company accounts** and **non-B2B customers** (guests and regular shoppers).
 
 Built as an [extension-only app](https://shopify.dev/docs/apps/build/cli-for-apps/app-structure#extension-only-apps) — no custom server. The admin UI uses [Direct API access](https://shopify.dev/docs/api/app-home#direct-api-access), and checkout logic runs as a [Delivery Customization Function](https://shopify.dev/docs/api/functions/latest/delivery-customization).
 
 ## What it does
 
-When a buyer checks out as a **B2B company** (`purchasingCompany` is present), the app can hide delivery options using two independent rules:
+At checkout, the function detects whether the buyer is checking out as a **B2B company** (`purchasingCompany` is present) and applies the matching rule set. Each buyer type supports two independent hide rules:
 
 | Rule | Behavior |
 |------|----------|
 | **Hide free shipping** | Hides options where the shipping fee is **$0** |
 | **Hide following shipping** | Hides options whose title matches names listed in a textarea (**one name per line**, case-insensitive partial match) |
 
-Both rules can be enabled together. An option is hidden if **either** rule matches.
+Both rules can be enabled together within a buyer-type section. An option is hidden if **either** rule matches.
+
+**Defaults:** B2B buyers have "hide free shipping" on by default; non-B2B buyers have no rules active until you configure them.
 
 ## Merchant UI
 
 Open the app in Shopify admin (**B2B Hide Shipping** in the sidebar):
 
-1. **Enable B2B shipping rules** — turns the delivery customization on or off
-2. **Hide free shipping** — on by default
-3. **Hide following shipping** — optional; enter shipping names one per line, e.g.:
-   ```
-   Free shipping
-   Economy
-   Local pickup
-   ```
-4. Click **Save rules**, then enable the app
+1. **Enable shipping hide rules** — turns the delivery customization on or off
+2. **B2B customers** — configure hide rules for company-account checkouts
+3. **Non-B2B customers** — configure hide rules for guests and regular customers
+4. Click **Save rules**
+
+Example shipping names (one per line):
+
+```
+Free shipping
+Economy
+Local pickup
+```
 
 Settings are stored on the delivery customization metafield (`$app:hide-free-shipping` / `function-configuration`).
 
@@ -35,7 +40,7 @@ Settings are stored on the delivery customization metafield (`$app:hide-free-shi
 
 - [Shopify CLI](https://shopify.dev/docs/apps/tools/cli/getting-started)
 - Node.js 18+
-- **Shopify B2B** enabled on the store (company accounts at checkout)
+- **Shopify B2B** enabled on the store if you want to test company-account checkouts
 - **Custom apps with Functions** require **Shopify Plus** to activate. To use on non-Plus stores, publish as a [public App Store app](https://shopify.dev/docs/apps/launch/distribution/revenue-share) (~$19 one-time registration)
 
 For local development, use a **Plus development store** with B2B enabled.
@@ -57,6 +62,11 @@ Press **P** to open the app and install it on your dev store.
 │   └── delivery-customization.ts # Admin API: enable/disable + save rules
 └── extensions/
     ├── app-home/                 # Merchant settings UI (Preact + Polaris web components)
+    │   └── src/
+    │       ├── AppHome.jsx       # Router (home + 404)
+    │       └── pages/
+    │           ├── HomePage.jsx  # Enable toggle + B2B / non-B2B rule forms
+    │           └── NotFoundPage.jsx
     └── hide-free-shipping/       # Delivery customization function (TypeScript → WASM)
         ├── src/
         │   ├── cart_delivery_options_transform_run.graphql
@@ -91,18 +101,20 @@ npm test
 
 ```mermaid
 flowchart LR
-  A[B2B buyer at checkout] --> B[Delivery Customization Function]
+  A[Buyer at checkout] --> B[Delivery Customization Function]
   B --> C{purchasingCompany?}
-  C -->|No| D[No changes]
-  C -->|Yes| E{Rule match?}
-  E -->|Free shipping rule + fee is 0| F[Hide option]
-  E -->|Named shipping rule + title match| F
-  E -->|No match| D
+  C -->|Yes| D[Apply B2B rules]
+  C -->|No| E[Apply non-B2B rules]
+  D --> F{Rule match?}
+  E --> F
+  F -->|Free shipping rule + fee is 0| G[Hide option]
+  F -->|Named shipping rule + title match| G
+  F -->|No match| H[No change]
 ```
 
-1. Merchant configures rules in **app-home** and enables the customization via the Admin API (`deliveryCustomizationCreate` / `deliveryCustomizationActivation`).
+1. Merchant configures B2B and non-B2B rules in **app-home** and enables the customization via the Admin API (`deliveryCustomizationCreate` / `deliveryCustomizationActivation`).
 2. At checkout, Shopify runs the **hide-free-shipping** function.
-3. The function reads config from the delivery customization metafield and hides matching delivery options for B2B buyers only.
+3. The function reads config from the delivery customization metafield, selects the rule set for the current buyer type, and hides matching delivery options.
 
 ## Access scopes
 

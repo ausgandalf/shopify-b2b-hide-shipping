@@ -1,34 +1,59 @@
 # App Home Extension
 
-App home extensions let app developers render custom UI directly inside the Shopify Admin. Use this extension to build the landing experience for your app — surfacing the merchant-facing pages, navigation, and workflows that your app provides.
+Merchant settings UI for **B2B Hide Shipping**, rendered inside the Shopify Admin at `admin.app.home.render`.
 
 Learn more about app home extensions in Shopify's [developer documentation](https://shopify.dev/docs/api/app-home).
 
----
+## What merchants see
 
-## Get started with this extension
+A single settings page where merchants can:
 
-This extension demonstrates a multi-page app rendered at `admin.app.home.render`. After deployment, merchants can install your app and interact with it directly in the Shopify Admin.
+1. Enable or disable the delivery customization
+2. Configure hide rules for **B2B customers** (company-account checkouts)
+3. Configure hide rules for **non-B2B customers** (guests and regular shoppers)
+4. Save rules to the delivery customization metafield
 
-### Key files
+Each buyer-type section supports:
 
-- `src/AppHome.jsx` - Main extension entry point that mounts the Preact app and configures routing
-- `src/pages/` - Individual route components rendered by the router
-- `shopify.extension.toml` - Extension configuration defining the render target and access scopes
-- `locales/` - Translations for the extension's merchant-facing strings
+- **Hide free shipping** — hide $0 delivery options
+- **Hide following shipping** — hide options whose titles match a line-separated list (case-insensitive)
 
-### How it works
+## Key files
 
-1. The extension registers an app home target with `[[extensions.targeting]]` pointing at `admin.app.home.render`
-2. When a merchant opens your app in the Shopify Admin, Shopify renders this extension
-3. The extension uses [Polaris web components](https://shopify.dev/docs/api/app-home/web-components) to build the UI and [Direct API access](https://shopify.dev/docs/api/app-home#direct-api-access) to query the Admin GraphQL API
+| File | Purpose |
+|------|---------|
+| `src/AppHome.jsx` | Entry point; mounts Preact and configures routing |
+| `src/pages/HomePage.jsx` | Settings form (enable toggle + B2B / non-B2B rule fields) |
+| `src/pages/NotFoundPage.jsx` | Fallback for unknown routes |
+| `shopify.extension.toml` | Extension target and build config |
+| `locales/en.default.json` | Merchant-facing extension name |
+| `../../shared/models/delivery-customization.ts` | Admin API helpers for load, save, and enable/disable |
 
-### Customizing the extension
+## How it works
 
-1. Update the merchant-facing name in `locales/en.default.json`
-2. Update `scopes` in `shopify.extension.toml` to declare the access scopes your app needs
-3. Replace the example pages in `src/pages/` with your app's workflows
+1. The extension registers `admin.app.home.render` in `shopify.extension.toml`.
+2. When a merchant opens the app, Shopify renders `AppHome.jsx`.
+3. `HomePage` loads current settings via Direct API (`getDeliveryCustomizationSettings`).
+4. Toggling enable/disable calls `setDeliveryCustomizationEnabled`; **Save rules** calls `saveDeliveryCustomizationConfig`.
+5. Config is stored on the delivery customization metafield (`$app:hide-free-shipping` / `function-configuration`) and read at checkout by the `hide-free-shipping` function.
 
-### Testing
+UI is built with [Polaris web components](https://shopify.dev/docs/api/app-home/web-components) (`<s-page>`, `<s-section>`, `<s-switch>`, etc.).
 
-Run `shopify app dev` to preview your extension locally, or `shopify app deploy` to deploy it to a development store.
+## Routing
+
+Minimal client-side routing via [preact-iso](https://github.com/preactjs/preact-iso):
+
+| Route | Page |
+|-------|------|
+| `/` | `HomePage` |
+| `*` (default) | `NotFoundPage` |
+
+## Development
+
+From the repo root:
+
+```shell
+npm run dev
+```
+
+Press **P** to open the app in your dev store. To build or deploy this extension alone, use `shopify app build` or `shopify app deploy` from the project root.

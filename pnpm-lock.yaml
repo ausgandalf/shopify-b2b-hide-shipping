@@ -30,12 +30,6 @@ importers:
         specifier: ^2.9.1
         version: 2.12.0(preact-render-to-string@6.7.0(preact@10.29.2))(preact@10.29.2)
 
-  extensions/app-tools:
-    dependencies:
-      '@shopify/ui-extensions':
-        specifier: ~2025.10.12
-        version: 2025.10.15(@preact/signals@2.9.2(preact@10.29.2))(preact@10.29.2)
-
   extensions/hide-free-shipping:
     dependencies:
       '@shopify/shopify_function':
@@ -1017,17 +1011,6 @@ packages:
 
   '@shopify/shopify_function@2.0.1':
     resolution: {integrity: sha512-MEqIm1RJuF28ppuOqXpPeJ3SDSowtgmDGS5GYZ5j85izovmQ2HxK0oFKZyjmfYMvzZairRKVvHp+YYdPdqdp4g==}
-
-  '@shopify/ui-extensions@2025.10.15':
-    resolution: {integrity: sha512-yqE+jkX4uA+f2zGcU0ihFPvSnTtfJC/I/P1Kbg8oWR4kEUlZhJNJM3xn8FkupJFuEKQjqBljoFM4xs5RbFYnhw==}
-    peerDependencies:
-      '@preact/signals': '*'
-      preact: '*'
-    peerDependenciesMeta:
-      '@preact/signals':
-        optional: true
-      preact:
-        optional: true
 
   '@shopify/ui-extensions@2026.7.0-rc.7':
     resolution: {integrity: sha512-wTzxUxItjGrFsgTHcngN5EM2KQ9VysmsqEpABusP7XNdvTpwJ3c5Lq9vSW8ALViqDVrK+JmJlcXpq6ImsITk2Q==}
@@ -3631,13 +3614,6 @@ snapshots:
       - graphql-sock
       - supports-color
       - utf-8-validate
-
-  '@shopify/ui-extensions@2025.10.15(@preact/signals@2.9.2(preact@10.29.2))(preact@10.29.2)':
-    dependencies:
-      ts-morph: 25.0.1
-    optionalDependencies:
-      '@preact/signals': 2.9.2(preact@10.29.2)
-      preact: 10.29.2
 
   '@shopify/ui-extensions@2026.7.0-rc.7(@preact/signals@2.9.2(preact@10.29.2))(preact@10.29.2)':
     dependencies:

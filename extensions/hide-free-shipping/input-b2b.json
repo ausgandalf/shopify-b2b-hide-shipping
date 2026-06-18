@@ -1,0 +1,36 @@
+{
+  "cart": {
+    "buyerIdentity": {
+      "purchasingCompany": {
+        "company": {
+          "id": "gid://shopify/Company/1"
+        }
+      }
+    },
+    "deliveryGroups": [
+      {
+        "deliveryOptions": [
+          {
+            "handle": "free-shipping-handle",
+            "title": "Free Shipping",
+            "cost": { "amount": "0.0" }
+          },
+          {
+            "handle": "standard-handle",
+            "title": "Standard",
+            "cost": { "amount": "9.99" }
+          }
+        ]
+      }
+    ]
+  },
+  "deliveryCustomization": {
+    "metafield": {
+      "jsonValue": {
+        "hideFreeShipping": true,
+        "hideNamedShipping": false,
+        "hiddenDeliveryOptionTitles": []
+      }
+    }
+  }
+}
